@@ -39,6 +39,7 @@ export default function SupabaseApp() {
   const [devices, setDevices] = useState([]);
   const [readings, setReadings] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [hydrationEvents, setHydrationEvents] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -80,10 +81,11 @@ export default function SupabaseApp() {
       setDevices([]);
       setReadings([]);
       setAlerts([]);
+      setHydrationEvents([]);
       return;
     }
 
-    const [deviceResult, readingResult, alertResult] = await Promise.all([
+    const [deviceResult, readingResult, alertResult, hydrationResult] = await Promise.all([
       supabase
         .from('devices')
         .select('id, worker_id, device_code, label, is_enabled, last_seen_at')
@@ -101,16 +103,26 @@ export default function SupabaseApp() {
         .select('id, worker_id, alert_type, severity, title, message, status, created_at, acknowledged_at')
         .in('worker_id', ids)
         .order('created_at', { ascending: false })
-        .limit(100)
+        .limit(100),
+
+      supabase
+        .from('worker_history')
+        .select('id, worker_id, event_type, description, metadata, created_at')
+        .in('worker_id', ids)
+        .eq('event_type', 'hydration_reminder')
+        .order('created_at', { ascending: false })
+        .limit(10)
     ]);
 
     if (deviceResult.error) throw deviceResult.error;
     if (readingResult.error) throw readingResult.error;
     if (alertResult.error) throw alertResult.error;
+    if (hydrationResult.error) throw hydrationResult.error;
 
     setDevices(deviceResult.data || []);
     setReadings(readingResult.data || []);
     setAlerts(alertResult.data || []);
+    setHydrationEvents(hydrationResult.data || []);
 
   }, [session]);
 
@@ -185,6 +197,7 @@ export default function SupabaseApp() {
       setDevices([]);
       setReadings([]);
       setAlerts([]);
+      setHydrationEvents([]);
       setLoading(false);
 
       return undefined;
@@ -223,6 +236,11 @@ export default function SupabaseApp() {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'devices' },
+        refresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'worker_history' },
         refresh
       )
       .subscribe();
@@ -439,6 +457,7 @@ export default function SupabaseApp() {
         devices={devices}
         readings={readings}
         alerts={alerts}
+        hydrationEvents={hydrationEvents}
         onExportReadings={exportAllReadings}
         onAcknowledge={acknowledge}
         onSignOut={signOut}
