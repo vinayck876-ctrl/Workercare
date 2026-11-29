@@ -26,6 +26,7 @@
 #define WIFI_RETRY_INTERVAL 5000
 #define MOTION_INTERVAL 50
 #define FALL_COOLDOWN 30000
+#define HYDRATION_INTERVAL_MS 120000UL
 
 // ---------- FALL DETECTION ----------
 #define FREEFALL_THRESHOLD 0.5
@@ -50,6 +51,7 @@ bool mpuReady = false;
 // ---------- ALERT VARIABLES ----------
 bool sosPending = false;
 bool fallPending = false;
+bool hydrationPending = false;
 
 bool previousSOSState = HIGH;
 
@@ -60,6 +62,8 @@ unsigned long lastFallTime = 0;
 unsigned long lastSensorTime = 0;
 unsigned long lastMotionTime = 0;
 unsigned long lastUploadTime = 0;
+unsigned long lastHydrationReminderTime = 0;
+unsigned long hydrationLedUntil = 0;
 
 // ---------- WIFI STATE ----------
 bool wifiAttemptActive = false;
@@ -188,6 +192,31 @@ void sampleMotion() {
     if (freefallTime != 0 &&
         now - freefallTime > FALL_WINDOW) {
         freefallTime = 0;
+    }
+}
+
+// ---------- HYDRATION REMINDER ----------
+void checkHydrationReminder() {
+    unsigned long now = millis();
+
+    if (now - lastHydrationReminderTime >= HYDRATION_INTERVAL_MS) {
+        lastHydrationReminderTime = now;
+        hydrationPending = true;
+        hydrationLedUntil = now + 1200;
+
+        Serial.println();
+        Serial.println("===== HYDRATION BREAK REMINDER =====");
+        Serial.println("Please drink water and take a short rest.");
+        Serial.println("Reminder interval: 2 minutes (prototype test setting).");
+    }
+}
+
+void updateStatusLed(unsigned long now) {
+    if (now < hydrationLedUntil) {
+        // Briefly blink the onboard status LED for the hydration reminder.
+        digitalWrite(LED_PIN, ((now / 180) % 2) == 0 ? HIGH : LOW);
+    } else {
+        digitalWrite(LED_PIN, wifiConnectedPreviously ? HIGH : LOW);
     }
 }
 
@@ -336,12 +365,12 @@ void sendTelemetry() {
         return;
     }
 
-    if (!sensorDataValid && !sosPending && !fallPending) {
+    if (!sensorDataValid && !sosPending && !fallPending && !hydrationPending) {
         Serial.println("No valid sensor data available.");
         return;
     }
 
-    char payload[256];
+    char payload[320];
 
     snprintf(
         payload,
@@ -349,11 +378,13 @@ void sendTelemetry() {
         "{\"ambient_temp_c\":%.2f,"
         "\"relative_humidity\":%.2f,"
         "\"sos\":%s,"
-        "\"fall_detected\":%s}",
+        "\"fall_detected\":%s,"
+        "\"hydration_reminder\":%s}",
         temperature,
         humidity,
         sosPending ? "true" : "false",
-        fallPending ? "true" : "false"
+        fallPending ? "true" : "false",
+        hydrationPending ? "true" : "false"
     );
 
     secureClient.setCACert(SUPABASE_ROOT_CA);
@@ -388,6 +419,7 @@ void sendTelemetry() {
             // Clear alerts only after successful upload
             sosPending = false;
             fallPending = false;
+            hydrationPending = false;
         }
     } else {
         Serial.print("HTTPS upload failed: ");
@@ -424,6 +456,8 @@ void setup() {
 
     Serial.println("WorkerCare firmware initialized.");
 
+    lastHydrationReminderTime = millis();
+
     // Start the first WiFi connection attempt
     maintainWiFi();
 }
@@ -443,8 +477,10 @@ void loop() {
         sampleMotion();
     }
 
-    // Check SOS button
+    // Check SOS button and hydration reminder timer
     checkSOS();
+    checkHydrationReminder();
+    updateStatusLed(now);
 
     // Read environmental sensors
     if (now - lastSensorTime >= SENSOR_INTERVAL) {

@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 
 import { supabase } from './lib/supabase';
+import AdminDashboard from './AdminDashboard.jsx';
 import './supabase.css';
 
 function formatTime(value) {
@@ -38,6 +39,7 @@ export default function SupabaseApp() {
   const [devices, setDevices] = useState([]);
   const [readings, setReadings] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [hydrationEvents, setHydrationEvents] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -79,10 +81,11 @@ export default function SupabaseApp() {
       setDevices([]);
       setReadings([]);
       setAlerts([]);
+      setHydrationEvents([]);
       return;
     }
 
-    const [deviceResult, readingResult, alertResult] = await Promise.all([
+    const [deviceResult, readingResult, alertResult, hydrationResult] = await Promise.all([
       supabase
         .from('devices')
         .select('id, worker_id, device_code, label, is_enabled, last_seen_at')
@@ -100,18 +103,63 @@ export default function SupabaseApp() {
         .select('id, worker_id, alert_type, severity, title, message, status, created_at, acknowledged_at')
         .in('worker_id', ids)
         .order('created_at', { ascending: false })
-        .limit(100)
+        .limit(100),
+
+      supabase
+        .from('worker_history')
+        .select('id, worker_id, event_type, description, metadata, created_at')
+        .in('worker_id', ids)
+        .eq('event_type', 'hydration_reminder')
+        .order('created_at', { ascending: false })
+        .limit(10)
     ]);
 
     if (deviceResult.error) throw deviceResult.error;
     if (readingResult.error) throw readingResult.error;
     if (alertResult.error) throw alertResult.error;
+    if (hydrationResult.error) throw hydrationResult.error;
 
     setDevices(deviceResult.data || []);
     setReadings(readingResult.data || []);
     setAlerts(alertResult.data || []);
+    setHydrationEvents(hydrationResult.data || []);
 
   }, [session]);
+
+  // EXPORT ALL READINGS IN PAGES SO THE CSV IS NOT LIMITED TO THE 200
+  // RECORDS USED FOR THE DASHBOARD PREVIEW.
+  const exportAllReadings = useCallback(async () => {
+    if (!session?.user) {
+      throw new Error('Please sign in again before exporting readings.');
+    }
+
+    const workerIds = workers.map((worker) => worker.id);
+    if (!workerIds.length) return [];
+
+    const pageSize = 1000;
+    let offset = 0;
+    const allRows = [];
+
+    while (true) {
+      const { data, error: readingsError } = await supabase
+        .from('sensor_readings')
+        .select('id, worker_id, device_id, ambient_temp_c, relative_humidity, recorded_at')
+        .in('worker_id', workerIds)
+        .order('recorded_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+
+      if (readingsError) throw readingsError;
+
+      const page = data || [];
+      allRows.push(...page);
+
+      if (page.length < pageSize) break;
+      offset += pageSize;
+    }
+
+    return allRows;
+  }, [session, workers]);
 
   // AUTHENTICATION
   useEffect(() => {
@@ -149,6 +197,7 @@ export default function SupabaseApp() {
       setDevices([]);
       setReadings([]);
       setAlerts([]);
+      setHydrationEvents([]);
       setLoading(false);
 
       return undefined;
@@ -187,6 +236,11 @@ export default function SupabaseApp() {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'devices' },
+        refresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'worker_history' },
         refresh
       )
       .subscribe();
@@ -392,6 +446,24 @@ export default function SupabaseApp() {
     'safety_officer',
     'admin'
   ].includes(profile?.role);
+
+  // ADMIN WORKSPACE — uses the same authenticated Supabase data and actions.
+  if (profile?.role === 'admin') {
+    return (
+      <AdminDashboard
+        profile={profile}
+        session={session}
+        workers={workers}
+        devices={devices}
+        readings={readings}
+        alerts={alerts}
+        hydrationEvents={hydrationEvents}
+        onExportReadings={exportAllReadings}
+        onAcknowledge={acknowledge}
+        onSignOut={signOut}
+      />
+    );
+  }
 
   // MAIN DASHBOARD
   return (
