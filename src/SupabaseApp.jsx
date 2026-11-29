@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 
 import { supabase } from './lib/supabase';
+import AdminDashboard from './AdminDashboard.jsx';
 import './supabase.css';
 
 function formatTime(value) {
@@ -392,6 +393,22 @@ export default function SupabaseApp() {
     'safety_officer',
     'admin'
   ].includes(profile?.role);
+
+  // ADMIN WORKSPACE — uses the same authenticated Supabase data and actions.
+  if (profile?.role === 'admin') {
+    return (
+      <AdminDashboard
+        profile={profile}
+        session={session}
+        workers={workers}
+        devices={devices}
+        readings={readings}
+        alerts={alerts}
+        onAcknowledge={acknowledge}
+        onSignOut={signOut}
+      />
+    );
+  }
 
   // MAIN DASHBOARD
   return (
