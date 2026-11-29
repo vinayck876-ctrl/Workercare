@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity, AlertTriangle, Bell, CheckCircle2, ChevronRight,
-  Clock3, Download, HardHat, LayoutDashboard, LogOut, Radio, Search,
+  Clock3, Download, Droplets, HardHat, LayoutDashboard, LogOut, Radio, Search,
   ShieldCheck, Thermometer, Users, Wifi, WifiOff
 } from 'lucide-react';
 import {
@@ -18,7 +18,7 @@ function titleCase(value = '') {
   return value.replaceAll('_', ' ').replace(/\\b\\w/g, letter => letter.toUpperCase());
 }
 
-export default function AdminDashboard({ profile, session, workers, devices, readings, alerts, onExportReadings, onAcknowledge, onSignOut }) {
+export default function AdminDashboard({ profile, session, workers, devices, readings, alerts, hydrationEvents = [], onExportReadings, onAcknowledge, onSignOut }) {
   const [page, setPage] = useState('Overview');
   const [search, setSearch] = useState('');
   const [busyAlert, setBusyAlert] = useState(null);
@@ -202,6 +202,38 @@ export default function AdminDashboard({ profile, session, workers, devices, rea
               ) : (
                 <div className="ad-empty ad-chart-empty"><Thermometer/><b>No temperature readings yet</b><span>New readings from the ESP32 will appear here automatically.</span></div>
               )}
+            </section>
+            <section className="ad-panel ad-hydration-panel">
+              <div className="ad-panel-head">
+                <div>
+                  <h2>Hydration break</h2>
+                  <p>Wearable reminder schedule and device-confirmed reminder history</p>
+                </div>
+                <span className="ad-hydration-interval"><Droplets size={15}/> Every 2 minutes</span>
+              </div>
+              <div className="ad-hydration-body">
+                <div className="ad-hydration-summary">
+                  <span className="ad-hydration-icon"><Droplets size={22}/></span>
+                  <div>
+                    <b>2-minute prototype reminder</b>
+                    <small>ESP32 blinks its status LED and records each reminder in Supabase</small>
+                  </div>
+                </div>
+                <div className="ad-hydration-history">
+                  <b>Recent reminders</b>
+                  {hydrationEvents.length ? hydrationEvents.slice(0, 5).map(event => (
+                    <div className="ad-hydration-event" key={event.id}>
+                      <span><Droplets size={14}/></span>
+                      <div>
+                        <b>{event.description || 'Hydration break reminder'}</b>
+                        <small>{formatTime(event.created_at)}</small>
+                      </div>
+                    </div>
+                  )) : (
+                    <div className="ad-hydration-empty">No reminders recorded yet. The first record appears after the ESP32 firmware is updated and the 2-minute timer fires.</div>
+                  )}
+                </div>
+              </div>
             </section>
             <div className="ad-panels">
               <section className="ad-panel"><div className="ad-panel-head"><div><h2>Worker status</h2><p>Latest sensor data for each active worker</p></div><button onClick={() => setPage('Workers')}>View workers <ChevronRight size={15}/></button></div>
