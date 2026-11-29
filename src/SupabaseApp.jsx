@@ -114,6 +114,41 @@ export default function SupabaseApp() {
 
   }, [session]);
 
+  // EXPORT ALL READINGS IN PAGES SO THE CSV IS NOT LIMITED TO THE 200
+  // RECORDS USED FOR THE DASHBOARD PREVIEW.
+  const exportAllReadings = useCallback(async () => {
+    if (!session?.user) {
+      throw new Error('Please sign in again before exporting readings.');
+    }
+
+    const workerIds = workers.map((worker) => worker.id);
+    if (!workerIds.length) return [];
+
+    const pageSize = 1000;
+    let offset = 0;
+    const allRows = [];
+
+    while (true) {
+      const { data, error: readingsError } = await supabase
+        .from('sensor_readings')
+        .select('id, worker_id, device_id, ambient_temp_c, relative_humidity, recorded_at')
+        .in('worker_id', workerIds)
+        .order('recorded_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+
+      if (readingsError) throw readingsError;
+
+      const page = data || [];
+      allRows.push(...page);
+
+      if (page.length < pageSize) break;
+      offset += pageSize;
+    }
+
+    return allRows;
+  }, [session, workers]);
+
   // AUTHENTICATION
   useEffect(() => {
     let active = true;
@@ -404,6 +439,7 @@ export default function SupabaseApp() {
         devices={devices}
         readings={readings}
         alerts={alerts}
+        onExportReadings={exportAllReadings}
         onAcknowledge={acknowledge}
         onSignOut={signOut}
       />
