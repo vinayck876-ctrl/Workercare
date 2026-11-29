@@ -29,10 +29,11 @@ Deno.serve(async (request) => {
   const battery = payload.battery_percent;
   const sos = payload.sos === true;
   const fall = payload.fall_detected === true;
+  const hydrationReminder = payload.hydration_reminder === true;
   if (temp !== null && temp !== undefined && (typeof temp !== "number" || temp < -20 || temp > 85)) return json({ error: "ambient_temp_c out of range" }, 400);
   if (humidity !== null && humidity !== undefined && (typeof humidity !== "number" || humidity < 0 || humidity > 100)) return json({ error: "relative_humidity out of range" }, 400);
   if (battery !== null && battery !== undefined && (typeof battery !== "number" || battery < 0 || battery > 100)) return json({ error: "battery_percent out of range" }, 400);
-  if (temp === undefined && humidity === undefined && battery === undefined && !sos && !fall) return json({ error: "No telemetry or event supplied" }, 400);
+  if (temp === undefined && humidity === undefined && battery === undefined && !sos && !fall && !hydrationReminder) return json({ error: "No telemetry or event supplied" }, 400);
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -88,5 +89,28 @@ Deno.serve(async (request) => {
     const { error } = await admin.from("alerts").insert(events);
     if (error) return json({ error: "Telemetry stored, but alert creation failed" }, 500);
   }
-  return json({ accepted: true, alerts_created: events.length, recorded_at: recordedAt });
+
+  let hydrationReminderRecorded = false;
+  if (hydrationReminder) {
+    const { error } = await admin.from("worker_history").insert({
+      worker_id: device.worker_id,
+      event_type: "hydration_reminder",
+      description: "Two-minute hydration break reminder triggered by the wearable.",
+      metadata: {
+        source: "esp32",
+        interval_seconds: 120,
+        recorded_at: recordedAt,
+      },
+      created_at: recordedAt,
+    });
+    if (error) return json({ error: "Telemetry stored, but hydration reminder history could not be saved" }, 500);
+    hydrationReminderRecorded = true;
+  }
+
+  return json({
+    accepted: true,
+    alerts_created: events.length,
+    hydration_reminder_recorded: hydrationReminderRecorded,
+    recorded_at: recordedAt,
+  });
 });
