@@ -73,7 +73,7 @@ export default function AdminDashboard({ profile, session, workers, devices, rea
       const deviceById = new Map(devices.map(device => [device.id, device]));
       const cell = (value, protectFormula = false) => {
         let text = value === null || value === undefined ? '' : String(value);
-        if (protectFormula && /^[=+@\\-\\t\\r]/.test(text)) text = `'${text}`;
+        if (protectFormula && /^[=+\-@\t\r]/.test(text)) text = \`'\${text}\`;
         return `"${text.replace(/"/g, '""')}"`;
       };
 
@@ -102,7 +102,7 @@ export default function AdminDashboard({ profile, session, workers, devices, rea
         ];
       });
 
-      const csv = '\\uFEFF' + [headers.map(value => cell(value, true)).join(','), ...rows.map(row => row.join(','))].join('\\r\\n');
+      const csv = '\uFEFF' + [headers.map(value => cell(value, true)).join(','), ...rows.map(row => row.join(','))].join('\r\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
