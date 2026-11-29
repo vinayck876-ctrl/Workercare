@@ -8,3 +8,20 @@
 .ad-export-button:disabled{opacity:.55;cursor:not-allowed}
 .ad-export-status{margin:-5px 0 12px;color:#43836f;font-size:11px}
 @media(max-width:700px){.ad-chart-actions{width:100%;justify-content:flex-start}.ad-chart-panel .ad-panel-head{align-items:flex-start;flex-wrap:wrap}.ad-export-button{padding:8px 10px}}
+
+.ad-hydration-panel{margin-bottom:18px}
+.ad-hydration-interval{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:8px;background:#eaf6f0;color:#43836f;font-size:11px;font-weight:750;white-space:nowrap}
+.ad-hydration-body{display:grid;grid-template-columns:minmax(240px,.85fr) minmax(260px,1.15fr);gap:24px;align-items:start}
+.ad-hydration-summary{display:flex;align-items:center;gap:13px;padding:16px;border:1px solid #edf1f4;border-radius:11px;background:#fbfcfd;min-height:78px}
+.ad-hydration-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#eaf6f2;color:#438b76;flex-shrink:0}
+.ad-hydration-summary b,.ad-hydration-summary small{display:block}
+.ad-hydration-summary b{font-size:12px;color:#344458}
+.ad-hydration-summary small{font-size:10px;line-height:1.5;color:#8b97a5;margin-top:5px}
+.ad-hydration-history> b{display:block;font-size:11px;color:#66768a;margin-bottom:9px}
+.ad-hydration-event{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid #f0f2f5}
+.ad-hydration-event>span{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#eef7f3;color:#4b907b;flex-shrink:0}
+.ad-hydration-event b,.ad-hydration-event small{display:block}
+.ad-hydration-event b{font-size:10px;color:#536276;font-weight:650}
+.ad-hydration-event small{font-size:9px;color:#98a3b0;margin-top:3px}
+.ad-hydration-empty{padding:13px;border:1px dashed #e2e9e7;border-radius:9px;color:#929eab;font-size:10px;line-height:1.6}
+@media(max-width:700px){.ad-hydration-body{grid-template-columns:1fr;gap:15px}.ad-hydration-panel{margin-bottom:12px}.ad-hydration-panel .ad-panel-head{align-items:flex-start;flex-wrap:wrap}}
