@@ -73,7 +73,7 @@ export default function AdminDashboard({ profile, session, workers, devices, rea
       const deviceById = new Map(devices.map(device => [device.id, device]));
       const cell = (value, protectFormula = false) => {
         let text = value === null || value === undefined ? '' : String(value);
-        if (protectFormula && /^[=+\-@\t\r]/.test(text)) text = \`'\${text}\`;
+        if (protectFormula && /^[=+\-@\t\r]/.test(text)) text = "'" + text;
         return `"${text.replace(/"/g, '""')}"`;
       };
 
