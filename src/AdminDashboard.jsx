@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity, AlertTriangle, Bell, CheckCircle2, ChevronRight,
-  Clock3, HardHat, LayoutDashboard, LogOut, Radio, Search,
+  Clock3, Download, HardHat, LayoutDashboard, LogOut, Radio, Search,
   ShieldCheck, Thermometer, Users, Wifi, WifiOff
 } from 'lucide-react';
 import {
@@ -18,10 +18,12 @@ function titleCase(value = '') {
   return value.replaceAll('_', ' ').replace(/\\b\\w/g, letter => letter.toUpperCase());
 }
 
-export default function AdminDashboard({ profile, session, workers, devices, readings, alerts, onAcknowledge, onSignOut }) {
+export default function AdminDashboard({ profile, session, workers, devices, readings, alerts, onExportReadings, onAcknowledge, onSignOut }) {
   const [page, setPage] = useState('Overview');
   const [search, setSearch] = useState('');
   const [busyAlert, setBusyAlert] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState('');
 
   const latestByWorker = useMemo(() => {
     const map = new Map();
@@ -53,6 +55,71 @@ export default function AdminDashboard({ profile, session, workers, devices, rea
       temperature: Number(reading.ambient_temp_c),
       recordedAt: reading.recorded_at
     })), [readings]);
+
+  async function exportReadings() {
+    if (!onExportReadings || exporting) return;
+
+    setExporting(true);
+    setExportStatus('');
+
+    try {
+      const allReadings = await onExportReadings();
+      if (!allReadings.length) {
+        setExportStatus('There are no readings to export yet.');
+        return;
+      }
+
+      const workerById = new Map(workers.map(worker => [worker.id, worker]));
+      const deviceById = new Map(devices.map(device => [device.id, device]));
+      const cell = (value, protectFormula = false) => {
+        let text = value === null || value === undefined ? '' : String(value);
+        if (protectFormula && /^[=+@\\-\\t\\r]/.test(text)) text = `'${text}`;
+        return `"${text.replace(/"/g, '""')}"`;
+      };
+
+      const headers = [
+        'Recorded At (ISO 8601)',
+        'Recorded At (India time)',
+        'Worker Name',
+        'Worker Code',
+        'Device Code',
+        'Ambient Temperature (°C)',
+        'Relative Humidity (%)'
+      ];
+
+      const rows = allReadings.map(reading => {
+        const worker = workerById.get(reading.worker_id);
+        const device = deviceById.get(reading.device_id);
+        const date = reading.recorded_at ? new Date(reading.recorded_at) : null;
+        return [
+          cell(date && !Number.isNaN(date.getTime()) ? date.toISOString() : ''),
+          cell(date && !Number.isNaN(date.getTime()) ? date.toLocaleString('en-IN') : ''),
+          cell(worker?.full_name || reading.worker_id || '', true),
+          cell(worker?.worker_code || '', true),
+          cell(device?.device_code || reading.device_id || '', true),
+          cell(reading.ambient_temp_c),
+          cell(reading.relative_humidity)
+        ];
+      });
+
+      const csv = '\\uFEFF' + [headers.map(value => cell(value, true)).join(','), ...rows.map(row => row.join(','))].join('\\r\\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `workercare-readings-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+
+      setExportStatus(`Exported ${allReadings.length.toLocaleString('en-IN')} readings to CSV.`);
+    } catch (error) {
+      setExportStatus(error?.message || 'Could not export readings. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function acknowledge(alertId) {
     setBusyAlert(alertId);
@@ -102,8 +169,14 @@ export default function AdminDashboard({ profile, session, workers, devices, rea
                   <h2>Temperature trend</h2>
                   <p>Ambient temperature from your connected ESP32 · Latest 36 readings</p>
                 </div>
-                <span className="ad-chart-unit"><Thermometer size={15}/> °C</span>
+                <div className="ad-chart-actions">
+                  <button type="button" className="ad-export-button" onClick={exportReadings} disabled={exporting || !onExportReadings}>
+                    <Download size={15}/>{exporting ? 'Exporting…' : 'Export readings'}
+                  </button>
+                  <span className="ad-chart-unit"><Thermometer size={15}/> °C</span>
+                </div>
               </div>
+              {exportStatus && <p className="ad-export-status" role="status">{exportStatus}</p>}
               {temperatureData.length ? (
                 <div className="ad-temperature-chart">
                   <ResponsiveContainer width="100%" height="100%">
