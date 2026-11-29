@@ -4,6 +4,9 @@ import {
   Clock3, HardHat, LayoutDashboard, LogOut, Radio, Search,
   ShieldCheck, Thermometer, Users, Wifi, WifiOff
 } from 'lucide-react';
+import {
+  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
+} from 'recharts';
 import './admin-dashboard.css';
 
 function formatTime(value) {
@@ -36,6 +39,20 @@ export default function AdminDashboard({ profile, session, workers, devices, rea
     Date.now() - new Date(device.last_seen_at).getTime() < 120000
   );
   const openAlerts = alerts.filter(alert => alert.status === 'open');
+
+  // Build the graph from actual Supabase readings, oldest to newest.
+  const temperatureData = useMemo(() => [...readings]
+    .filter(reading => reading.ambient_temp_c !== null && reading.ambient_temp_c !== undefined)
+    .sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at))
+    .slice(-36)
+    .map(reading => ({
+      time: new Date(reading.recorded_at).toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
+      temperature: Number(reading.ambient_temp_c),
+      recordedAt: reading.recorded_at
+    })), [readings]);
 
   async function acknowledge(alertId) {
     setBusyAlert(alertId);
@@ -79,6 +96,40 @@ export default function AdminDashboard({ profile, session, workers, devices, rea
               <article><span className="ad-stat-icon amber"><AlertTriangle/></span><small>Open alerts</small><strong>{openAlerts.length}</strong><em>Require attention</em></article>
               <article><span className="ad-stat-icon green"><Activity/></span><small>Sensor readings</small><strong>{readings.length}</strong><em>Latest records loaded</em></article>
             </div>
+            <section className="ad-panel ad-chart-panel">
+              <div className="ad-panel-head">
+                <div>
+                  <h2>Temperature trend</h2>
+                  <p>Ambient temperature from your connected ESP32 · Latest 36 readings</p>
+                </div>
+                <span className="ad-chart-unit"><Thermometer size={15}/> °C</span>
+              </div>
+              {temperatureData.length ? (
+                <div className="ad-temperature-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={temperatureData} margin={{ top: 10, right: 12, left: -16, bottom: 2 }}>
+                      <defs>
+                        <linearGradient id="adTemperatureFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#d9944d" stopOpacity={0.25}/>
+                          <stop offset="95%" stopColor="#d9944d" stopOpacity={0.02}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid stroke="#edf0f4" strokeDasharray="3 5" vertical={false}/>
+                      <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#8995a4' }} axisLine={false} tickLine={false} minTickGap={24}/>
+                      <YAxis domain={['auto', 'auto']} tick={{ fontSize: 10, fill: '#8995a4' }} axisLine={false} tickLine={false} tickFormatter={value => `${value}°`}/>
+                      <Tooltip
+                        labelFormatter={(label, payload) => payload?.[0]?.payload?.recordedAt ? new Date(payload[0].payload.recordedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : label}
+                        formatter={value => [`${value.toFixed(1)} °C`, 'Temperature']}
+                        contentStyle={{ border: '1px solid #e8edf2', borderRadius: 9, fontSize: 11 }}
+                      />
+                      <Area type="monotone" dataKey="temperature" stroke="#d9944d" strokeWidth={2.5} fill="url(#adTemperatureFill)" activeDot={{ r: 4 }} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="ad-empty ad-chart-empty"><Thermometer/><b>No temperature readings yet</b><span>New readings from the ESP32 will appear here automatically.</span></div>
+              )}
+            </section>
             <div className="ad-panels">
               <section className="ad-panel"><div className="ad-panel-head"><div><h2>Worker status</h2><p>Latest sensor data for each active worker</p></div><button onClick={() => setPage('Workers')}>View workers <ChevronRight size={15}/></button></div>
                 {workers.length ? <div className="ad-list">{workers.slice(0,5).map(worker => {
