@@ -85,12 +85,12 @@ export default function SupabaseApp() {
     const [deviceResult, readingResult, alertResult] = await Promise.all([
       supabase
         .from('devices')
-        .select('id, worker_id, device_code, label, is_enabled, battery_percent, last_seen_at')
+        .select('id, worker_id, device_code, label, is_enabled, last_seen_at')
         .in('worker_id', ids),
 
       supabase
         .from('sensor_readings')
-        .select('id, worker_id, ambient_temp_c, relative_humidity, battery_percent, recorded_at')
+        .select('id, worker_id, ambient_temp_c, relative_humidity, recorded_at')
         .in('worker_id', ids)
         .order('recorded_at', { ascending: false })
         .limit(200),
@@ -796,11 +796,6 @@ export default function SupabaseApp() {
                         {online ? 'Online' : 'No recent connection'}
                       </span>
 
-                      <span>
-                        {device?.battery_percent ??
-                          reading?.battery_percent ??
-                          '—'}% battery
-                      </span>
 
                     </div>
 
