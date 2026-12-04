@@ -3,13 +3,15 @@ import {
   Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, Check,
   CheckCircle2, ChevronDown, Clock3, CloudSun, HardHat, LayoutDashboard,
   LifeBuoy, MapPin, Menu, MoreHorizontal, Radio, Search, Settings,
-  ShieldCheck, Thermometer, Users, Wifi, X, Zap, BatteryMedium
+  ShieldCheck, Thermometer, Users, Wifi, X, Zap
 } from 'lucide-react';
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts';
 import { initialAlerts, initialWorkers, temperatureData } from './data/demo';
 import Login from './Login.jsx';
+import SupabaseApp from './SupabaseApp.jsx';
+import { isSupabaseConfigured } from './lib/supabase';
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -32,7 +34,7 @@ function StatusPill({ status }) {
   return <span className={`status-pill ${cls}`}><i/>{status}</span>;
 }
 
-function App() {
+function DemoApp() {
   const [active, setActive] = useState('Overview');
   const [workers, setWorkers] = useState(initialWorkers);
   const [alerts, setAlerts] = useState(initialAlerts);
@@ -156,7 +158,7 @@ function App() {
             <article className="panel workers-panel">
               <div className="panel-heading"><div><h2>Worker status</h2><p>People wearing active WorkerCare devices</p></div><button className="text-button" onClick={() => setActive('Workers')}>View all <span>→</span></button></div>
               <div className="table-tools"><div className="search-box"><Search size={15}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search workers..." /></div><span className="table-count">{filteredWorkers.length} workers</span></div>
-              <div className="table-scroll"><table><thead><tr><th>WORKER</th><th>WORK SITE</th><th>STATUS</th><th>BATTERY</th><th>LAST UPDATE</th></tr></thead><tbody>{filteredWorkers.map(w => <tr key={w.id}><td><div className="worker-cell"><div className={`worker-avatar ${w.color}`}>{w.initials}</div><div><strong>{w.name}</strong><small>{w.id}</small></div></div></td><td>{w.site}</td><td><StatusPill status={w.status}/></td><td><div className="battery-cell"><BatteryMedium size={15}/>{w.battery}%</div></td><td className="muted-cell">{w.lastSeen}</td></tr>)}</tbody></table></div>
+              <div className="table-scroll"><table><thead><tr><th>WORKER</th><th>WORK SITE</th><th>STATUS</th><th>LAST UPDATE</th></tr></thead><tbody>{filteredWorkers.map(w => <tr key={w.id}><td><div className="worker-cell"><div className={`worker-avatar ${w.color}`}>{w.initials}</div><div><strong>{w.name}</strong><small>{w.id}</small></div></div></td><td>{w.site}</td><td><StatusPill status={w.status}/></td><td className="muted-cell">{w.lastSeen}</td></tr>)}</tbody></table></div>
             </article>
             <article className="panel alerts-panel">
               <div className="panel-heading"><div><h2>Recent alerts</h2><p>Latest safety events</p></div><button className="text-button" onClick={() => setActive('Alerts & incidents')}>View all <span>→</span></button></div>
@@ -165,19 +167,23 @@ function App() {
           </section>
         </>}
 
-        {active === 'Workers' && <section className="panel full-panel"><div className="panel-heading"><div><h2>Worker directory</h2><p>Manage and review monitored workers</p></div><div className="search-box"><Search size={15}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search workers..."/></div></div><div className="table-scroll"><table><thead><tr><th>WORKER</th><th>ROLE</th><th>WORK SITE</th><th>STATUS</th><th>BATTERY</th><th>LAST UPDATE</th></tr></thead><tbody>{filteredWorkers.map(w=><tr key={w.id}><td><div className="worker-cell"><div className={`worker-avatar ${w.color}`}>{w.initials}</div><div><strong>{w.name}</strong><small>{w.id}</small></div></div></td><td>{w.role}</td><td>{w.site}</td><td><StatusPill status={w.status}/></td><td>{w.battery}%</td><td>{w.lastSeen}</td></tr>)}</tbody></table></div></section>}
+        {active === 'Workers' && <section className="panel full-panel"><div className="panel-heading"><div><h2>Worker directory</h2><p>Manage and review monitored workers</p></div><div className="search-box"><Search size={15}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search workers..."/></div></div><div className="table-scroll"><table><thead><tr><th>WORKER</th><th>ROLE</th><th>WORK SITE</th><th>STATUS</th><th>LAST UPDATE</th></tr></thead><tbody>{filteredWorkers.map(w=><tr key={w.id}><td><div className="worker-cell"><div className={`worker-avatar ${w.color}`}>{w.initials}</div><div><strong>{w.name}</strong><small>{w.id}</small></div></div></td><td>{w.role}</td><td>{w.site}</td><td><StatusPill status={w.status}/></td><td>{w.lastSeen}</td></tr>)}</tbody></table></div></section>}
 
         {active === 'Live monitoring' && <section className="monitor-grid"><article className="panel monitor-card"><div className="panel-heading"><div><h2><MapPin size={17}/> North Site</h2><p>Environmental sensor · Demo readings</p></div><StatusPill status="Warning"/></div><div className="monitor-metrics"><div><Thermometer/><strong>36.4°C</strong><span>Ambient temperature</span></div><div><CloudSun/><strong>68%</strong><span>Relative humidity</span></div><div><Users/><strong>2</strong><span>Workers assigned</span></div></div><div className="notice-box warning-notice"><AlertTriangle size={18}/><div><strong>Elevated environmental readings</strong><p>Consider shade, rest breaks and hydration according to workplace safety guidance.</p></div></div></article><article className="panel monitor-card"><div className="panel-heading"><div><h2><MapPin size={17}/> Market Road</h2><p>Environmental sensor · Demo readings</p></div><StatusPill status="Safe"/></div><div className="monitor-metrics"><div><Thermometer/><strong>31.2°C</strong><span>Ambient temperature</span></div><div><CloudSun/><strong>59%</strong><span>Relative humidity</span></div><div><Users/><strong>2</strong><span>Workers assigned</span></div></div><div className="notice-box safe-notice"><CheckCircle2 size={18}/><div><strong>No active environmental warning</strong><p>Continue routine monitoring and scheduled breaks.</p></div></div></article><div className="demo-note"><Wifi size={16}/> Live hardware connection is not configured yet. Values shown here are illustrative demo data.</div></section>}
 
         {active === 'Alerts & incidents' && <section className="panel full-panel"><div className="panel-heading"><div><h2>Alerts & incidents</h2><p>Review safety events and acknowledge follow-up</p></div><StatusPill status={`${openAlerts} Open`}/></div><div className="incident-list">{visibleAlerts.map(a=><div className="incident-row" key={a.id}><div className={`alert-symbol ${a.type}`}>{a.type === 'success' ? <CheckCircle2/> : a.type === 'danger' ? <LifeBuoy/> : <AlertTriangle/>}</div><div className="incident-main"><strong>{a.title}</strong><p>{a.detail}</p><small>{a.time}</small></div><div className="incident-action"><StatusPill status={a.state}/>{a.state === 'Open' && <button className="button button-secondary small-button" onClick={()=>acknowledge(a.id)}><Check size={14}/> Acknowledge</button>}</div></div>)}</div><p className="demo-disclaimer">Demo alerts are local to this browser session. They are not sent to workers, contacts or emergency services.</p></section>}
 
-        {active === 'Device management' && <section className="panel full-panel"><div className="panel-heading"><div><h2>Device management</h2><p>Connectivity and battery overview</p></div><span className="demo-badge"><i/> SAMPLE INVENTORY</span></div><div className="device-grid">{visibleWorkers.map(w=><div className="device-card" key={w.id}><div className="device-top"><span className="device-icon"><Radio size={19}/></span><StatusPill status="Online"/></div><strong>{w.id}</strong><span>{w.name}</span><div className="device-battery"><div><BatteryMedium size={15}/> Battery level</div><b>{w.battery}%</b></div><div className="battery-track"><i style={{width:w.battery+'%'}}/></div><small>Last seen {w.lastSeen}</small></div>)}</div></section>}
+        {active === 'Device management' && <section className="panel full-panel"><div className="panel-heading"><div><h2>Device management</h2><p>Device connectivity overview</p></div><span className="demo-badge"><i/> SAMPLE INVENTORY</span></div><div className="device-grid">{visibleWorkers.map(w=><div className="device-card" key={w.id}><div className="device-top"><span className="device-icon"><Radio size={19}/></span><StatusPill status="Online"/></div><strong>{w.id}</strong><span>{w.name}</span><small>Last seen {w.lastSeen}</small></div>)}</div></section>}
 
-        <footer className="footer"><span>© 2026 WorkerCare · Prototype dashboard</span><span><i/> Demo data · Not connected to wearable hardware</span></footer>
+        <footer className="footer"><span>© 2026 WorkerCare · Prototype dashboard</span></footer>
       </div>
     </main>
     {toast && <div className="toast"><CheckCircle2 size={17}/>{toast}<button onClick={()=>setToast('')} aria-label="Dismiss"><X size={15}/></button></div>}
   </div>;
+}
+
+function App() {
+  return isSupabaseConfigured ? <SupabaseApp /> : <DemoApp />;
 }
 
 export default App;
